@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head><title>AJAX Products</title></head>
+<body>
+<section layout:fragment="content"><h2>Products (AJAX)</h2>
+<div class="row g-2 mb-3">
+ <div class="col-md-4"><input id="prodKeyword" class="form-control" placeholder="Search title..."></div>
+ <div class="col-md-3"><input id="prodCategoryId" class="form-control" placeholder="Category ID (optional)"></div>
+ <div class="col-md-5 d-flex gap-2"><button class="btn btn-outline-secondary" onclick="loadProducts(0)">Search</button><button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#prodFormBox">New</button></div>
+</div>
+<div id="prodFormBox" class="collapse mb-3"><div class="card card-body"><div class="row g-2">
+ <div class="col-md-4"><label class="form-label">Title</label><input id="pTitle" class="form-control"></div>
+ <div class="col-md-2"><label class="form-label">Quantity</label><input id="pQty" type="number" min="0" value="0" class="form-control"></div>
+ <div class="col-md-2"><label class="form-label">Price</label><input id="pPrice" type="number" min="0" step="0.01" value="0" class="form-control"></div>
+ <div class="col-md-2"><label class="form-label">Category ID</label><input id="pCategoryId" class="form-control" placeholder="optional"></div>
+ <div class="col-md-12"><label class="form-label">Description</label><input id="pDesc" class="form-control"></div>
+ <div class="col-12"><button class="btn btn-success" onclick="createProduct()">Save</button></div>
+</div></div></div>
+<div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>#</th><th>Title</th><th>Qty</th><th>Price</th><th>Category</th><th>Actions</th></tr></thead><tbody id="prodTableBody"></tbody></table></div>
+<nav><ul class="pagination justify-content-center" id="prodPagination"></ul></nav>
+</section>
+<script>
+const pSize=5;
+async function loadProducts(page=0){
+ const keyword=prodKeyword.value||''; const catId=prodCategoryId.value||'';
+ let url=`/api/products?page=${page}&size=${pSize}&keyword=${encodeURIComponent(keyword)}`; if(catId) url+=`&categoryId=${encodeURIComponent(catId)}`;
+ const res=await fetch(url); const data=await res.json();
+ const tbody=prodTableBody; tbody.innerHTML='';
+ data.content.forEach((p,idx)=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${idx+1+data.number*data.size}</td>
+  <td><input class="form-control form-control-sm" value="${p.title}" data-id="${p.id}" data-field="title"></td>
+  <td style="max-width:100px"><input type="number" min="0" class="form-control form-control-sm" value="${p.quantity}" data-id="${p.id}" data-field="quantity"></td>
+  <td style="max-width:140px"><input type="number" min="0" step="0.01" class="form-control form-control-sm" value="${p.price}" data-id="${p.id}" data-field="price"></td>
+  <td style="max-width:140px"><input class="form-control form-control-sm" value="${p.category ? p.category.id : ''}" data-id="${p.id}" data-field="categoryId"></td>
+  <td class="text-end"><button class="btn btn-sm btn-outline-success" onclick="saveProduct(${p.id}, this)">Update</button>
+  <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})">Delete</button></td>`;
+  tbody.appendChild(tr);
+ });
+ const pag=prodPagination; pag.innerHTML='';
+ const prev=document.createElement('li'); prev.className=`page-item ${data.first?'disabled':''}`; prev.innerHTML=`<a class="page-link" href="javascript:loadProducts(${data.number-1})">Previous</a>`; pag.appendChild(prev);
+ for(let i=0;i<data.totalPages;i++){const li=document.createElement('li'); li.className=`page-item ${i===data.number?'active':''}`; li.innerHTML=`<a class="page-link" href="javascript:loadProducts(${i})">${i+1}</a>`; pag.appendChild(li);}
+ const next=document.createElement('li'); next.className=`page-item ${data.last?'disabled':''}`; next.innerHTML=`<a class="page-link" href="javascript:loadProducts(${data.number+1})">Next</a>`; pag.appendChild(next);
+}
+async function createProduct(){
+ const body={title:pTitle.value, quantity:parseInt(pQty.value||'0'), price:parseFloat(pPrice.value||'0'), description:pDesc.value};
+ const categoryId=pCategoryId.value||''; const url='/api/products'+(categoryId?`?categoryId=${encodeURIComponent(categoryId)}`:'');
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(res.ok){ loadProducts(0); pTitle.value=''; pQty.value='0'; pPrice.value='0'; pDesc.value=''; pCategoryId.value=''; } else alert('Create failed');
+}
+async function saveProduct(id,btn){
+ const row=btn.closest('tr'); const inputs=row.querySelectorAll('input[data-id="'+id+'"]'); const body={}; let categoryId=null;
+ inputs.forEach(inp=>{const f=inp.dataset.field; if(f==='categoryId'){categoryId=inp.value||null;} else if(inp.type==='number'){body[f]=inp.value===''?null:Number(inp.value);} else {body[f]=inp.value;}});
+ let url=`/api/products/${id}`+(categoryId?`?categoryId=${encodeURIComponent(categoryId)}`:'');
+ const res=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); if(!res.ok) alert('Update failed');
+}
+async function deleteProduct(id){ if(!confirm('Delete this product?')) return; const res=await fetch(`/api/products/${id}`,{method:'DELETE'}); if(res.ok) loadProducts(0); else alert('Delete failed');}
+loadProducts(0);
+</script>
+</body></html>

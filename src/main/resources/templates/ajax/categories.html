@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head><title>AJAX Categories</title></head>
+<body>
+<section layout:fragment="content"><h2>Categories (AJAX)</h2>
+<div class="mb-3 d-flex gap-2"><input class="form-control" id="catKeyword" placeholder="Search name..."><button class="btn btn-outline-secondary" onclick="loadCategories(0)">Search</button><button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#catFormBox">New</button></div>
+<div id="catFormBox" class="collapse mb-3"><div class="card card-body"><div class="row g-2">
+<div class="col-md-4"><label class="form-label">Name</label><input id="catName" class="form-control"></div>
+<div class="col-md-6"><label class="form-label">Description</label><input id="catDesc" class="form-control"></div>
+<div class="col-md-2 form-check mt-4"><input type="checkbox" id="catActive" class="form-check-input" checked><label class="form-check-label" for="catActive">Active</label></div>
+<div class="col-12"><button class="btn btn-success" onclick="createCategory()">Save</button></div>
+</div></div></div>
+<div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>#</th><th>Name</th><th>Description</th><th>Active</th><th>Actions</th></tr></thead><tbody id="catTableBody"></tbody></table></div>
+<nav><ul class="pagination justify-content-center" id="catPagination"></ul></nav>
+</section>
+<script>
+const pageSize=5;
+async function loadCategories(page=0){
+ const keyword=document.getElementById('catKeyword').value||'';
+ const res=await fetch(`/api/categories?page=${page}&size=${pageSize}&keyword=${encodeURIComponent(keyword)}`);
+ const data=await res.json();
+ const tbody=document.getElementById('catTableBody'); tbody.innerHTML='';
+ data.content.forEach((c,idx)=>{
+   const tr=document.createElement('tr');
+   tr.innerHTML=`<td>${idx+1+data.number*data.size}</td>
+   <td><input class="form-control form-control-sm" value="${c.name}" data-id="${c.id}" data-field="name"></td>
+   <td><input class="form-control form-control-sm" value="${c.description||''}" data-id="${c.id}" data-field="description"></td>
+   <td><input type="checkbox" ${c.active?'checked':''} data-id="${c.id}" data-field="active"></td>
+   <td class="text-end"><button class="btn btn-sm btn-outline-success" onclick="saveCategory(${c.id}, this)">Update</button>
+   <button class="btn btn-sm btn-outline-danger" onclick="deleteCategory(${c.id})">Delete</button></td>`;
+   tbody.appendChild(tr);
+ });
+ const pag=document.getElementById('catPagination'); pag.innerHTML='';
+ const prev=document.createElement('li'); prev.className=`page-item ${data.first?'disabled':''}`; prev.innerHTML=`<a class="page-link" href="javascript:loadCategories(${data.number-1})">Previous</a>`; pag.appendChild(prev);
+ for(let i=0;i<data.totalPages;i++){const li=document.createElement('li'); li.className=`page-item ${i===data.number?'active':''}`; li.innerHTML=`<a class="page-link" href="javascript:loadCategories(${i})">${i+1}</a>`; pag.appendChild(li);}
+ const next=document.createElement('li'); next.className=`page-item ${data.last?'disabled':''}`; next.innerHTML=`<a class="page-link" href="javascript:loadCategories(${data.number+1})">Next</a>`; pag.appendChild(next);
+}
+async function createCategory(){ const body={name:catName.value,description:catDesc.value,active:catActive.checked};
+ const res=await fetch('/api/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(res.ok){ loadCategories(0); catName.value=''; catDesc.value=''; catActive.checked=true; } else alert('Create failed'); }
+async function saveCategory(id,btn){ const row=btn.closest('tr'); const inputs=row.querySelectorAll('input[data-id="'+id+'"]'); const body={};
+ inputs.forEach(inp=>{body[inp.dataset.field]=(inp.type==='checkbox')?inp.checked:inp.value;});
+ const res=await fetch(`/api/categories/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok) alert('Update failed');}
+async function deleteCategory(id){ if(!confirm('Delete this category?')) return; const res=await fetch(`/api/categories/${id}`,{method:'DELETE'}); if(res.ok) loadCategories(0); else alert('Delete failed');}
+loadCategories(0);
+</script>
+</body></html>
